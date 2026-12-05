@@ -1,1 +1,23 @@
-hello
+Introduction
+
+I'm Omar Bouguelta, a computer science graduate (M.Sc. in Application Development, AI). I work mainly in Python and C++, and most of what I do is debugging: building from source, reading stack traces, and tracking a failure down to the exact line that causes it instead of working around it.
+
+Why I can fix "SoapyRemote device frequently crashes Gqrx"
+
+The symptom points at the remote device layer rather than the Gqrx UI:
+
+1. SoapyRemote streams IQ samples over UDP. When a datagram is larger than the path MTU it gets fragmented or dropped, so the client can receive a short or out-of-order buffer. Code that trusts readStream()'s return count without checking for short reads or sequence gaps tends to crash on the next buffer operation.
+2. Reconnecting or disconnecting a remote device while a stream is running is a classic source of use-after-free and double-close in the client. The crash usually appears on the next stream call, not at the moment the device disappears - which is why it looks random.
+3. SOAPY_SDR_TIMEOUT and SOAPY_SDR_OVERFLOW are often treated as fatal instead of retried, so a brief network hiccup takes the whole GUI down.
+
+My plan:
+
+1. Reproduce under gdb with a debug build and ASAN/UBSAN, and capture the exact backtrace at crash time.
+2. Confirm whether the fault is in Gqrx's stream thread or inside the SoapyRemote client, using a minimal rx_stream reproducer that bypasses the GUI entirely.
+3. Check datagram size against MTU, short-read handling, and the teardown path for use-after-free.
+4. Send a small, focused patch with the reproducer and before/after evidence.
+
+To start I need three things: the exact SoapyRemote and Gqrx versions, the OS and whether the device is on localhost or a LAN, and any existing backtrace or gqrx log from a crash.
+
+GitHub: https://github.com/omarbouguelta
+Portfolio: https://omarboug.space
